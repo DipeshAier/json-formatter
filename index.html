@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>JSON Formatter</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Bebas+Neue&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0a0a;--s1:#111;--s2:#1a1a1a;--border:#2a2a2a;
+  --text:#e0e0e0;--muted:#555;--accent:#ff6b35;--accent2:#ffd700;
+  --green:#4ade80;--blue:#60a5fa;--pink:#f472b6;--purple:#a78bfa;
+  --string:#4ade80;--number:#ffd700;--bool:#f472b6;--null:#a78bfa;--key:#60a5fa;
+}
+html{font-size:16px}
+body{font-family:'JetBrains Mono',monospace;background:var(--bg);color:var(--text);min-height:100vh;display:flex;flex-direction:column;overflow-x:hidden}
+
+body::after{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(255,255,255,0.01) 2px,rgba(255,255,255,0.01) 4px);pointer-events:none;z-index:0}
+
+header{position:relative;z-index:10;padding:1.5rem 2rem;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:var(--s1)}
+.logo{display:flex;align-items:center;gap:1rem}
+.logo-bracket{font-family:'Bebas Neue',sans-serif;font-size:2.5rem;color:var(--accent);line-height:1}
+.logo-text{display:flex;flex-direction:column}
+.logo-title{font-family:'Bebas Neue',sans-serif;font-size:1.5rem;letter-spacing:3px;color:var(--text)}
+.logo-sub{font-size:0.6rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.2em}
+.header-badge{background:var(--accent);color:#000;font-size:0.65rem;font-weight:700;padding:0.3rem 0.8rem;border-radius:2px;text-transform:uppercase;letter-spacing:0.1em}
+
+.toolbar{position:relative;z-index:5;display:flex;gap:0.5rem;flex-wrap:wrap;padding:1rem 2rem;background:var(--s2);border-bottom:1px solid var(--border)}
+.btn{font-family:'JetBrains Mono',monospace;font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;padding:0.5rem 1.2rem;border-radius:3px;cursor:pointer;border:1px solid var(--border);background:var(--s1);color:var(--text);transition:all 0.15s}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.btn:active{transform:scale(0.97)}
+.btn-primary{background:var(--accent);color:#000;border-color:var(--accent)}
+.btn-primary:hover{background:#ff8555;color:#000;border-color:#ff8555}
+.btn-danger:hover{border-color:#f87171;color:#f87171}
+
+.indent-control{display:flex;align-items:center;gap:0.5rem;margin-left:auto}
+.indent-label{font-size:0.65rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.1em}
+.indent-select{font-family:'JetBrains Mono',monospace;font-size:0.75rem;background:var(--s1);border:1px solid var(--border);color:var(--text);padding:0.45rem 0.6rem;border-radius:3px;cursor:pointer}
+.indent-select:focus{outline:none;border-color:var(--accent)}
+
+.main{position:relative;z-index:5;flex:1;display:grid;grid-template-columns:1fr 1fr;gap:0;overflow:hidden}
+@media(max-width:768px){.main{grid-template-columns:1fr}}
+
+.pane{display:flex;flex-direction:column;border-right:1px solid var(--border)}
+.pane:last-child{border-right:none}
+.pane-header{padding:0.6rem 1rem;background:var(--s2);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.pane-title{font-size:0.65rem;text-transform:uppercase;letter-spacing:0.15em;color:var(--muted)}
+.pane-status{font-size:0.65rem;color:var(--muted)}
+.pane-status.ok{color:var(--green)}
+.pane-status.err{color:#f87171}
+
+textarea{flex:1;background:transparent;border:none;outline:none;color:var(--text);font-family:'JetBrains Mono',monospace;font-size:0.82rem;line-height:1.8;padding:1.5rem;resize:none;min-height:400px;tab-size:2}
+textarea::placeholder{color:var(--muted)}
+
+.output-area{flex:1;overflow:auto;padding:1.5rem;font-size:0.82rem;line-height:1.8;min-height:400px;white-space:pre;cursor:text}
+.output-area:empty::before{content:'// formatted output will appear here…';color:var(--muted)}
+
+.string{color:var(--string)}
+.number{color:var(--number)}
+.boolean{color:var(--bool)}
+.null{color:var(--null)}
+.key{color:var(--key)}
+.bracket{color:var(--accent)}
+
+.error-box{margin:1rem 2rem;padding:1rem 1.2rem;background:rgba(248,113,113,0.08);border:1px solid rgba(248,113,113,0.3);border-radius:4px;font-size:0.8rem;color:#f87171;display:none}
+.error-box.show{display:block}
+
+.stats-bar{position:relative;z-index:5;display:flex;gap:2rem;padding:0.6rem 2rem;background:var(--s1);border-top:1px solid var(--border);font-size:0.65rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.1em}
+.stat span{color:var(--accent2);font-weight:700}
+
+.toast{position:fixed;bottom:2rem;right:2rem;background:var(--s2);border:1px solid var(--accent);color:var(--accent);font-size:0.75rem;padding:0.6rem 1.2rem;border-radius:3px;transform:translateY(60px);opacity:0;transition:all 0.3s;z-index:999}
+.toast.show{transform:translateY(0);opacity:1}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-bracket">{ }</div>
+    <div class="logo-text">
+      <div class="logo-title">JSON Formatter</div>
+      <div class="logo-sub">Beautify · Validate · Minify</div>
+    </div>
+  </div>
+  <div class="header-badge">v1.0</div>
+</header>
+
+<div class="toolbar">
+  <button class="btn btn-primary" onclick="format()">▶ Format</button>
+  <button class="btn" onclick="minify()">⊟ Minify</button>
+  <button class="btn" onclick="copyOutput()">⎘ Copy</button>
+  <button class="btn" onclick="pasteInput()">⎗ Paste</button>
+  <button class="btn btn-danger" onclick="clearAll()">✕ Clear</button>
+  <div class="indent-control">
+    <span class="indent-label">Indent</span>
+    <select class="indent-select" id="indentSelect">
+      <option value="2">2 spaces</option>
+      <option value="4">4 spaces</option>
+      <option value="	">tab</option>
+    </select>
+  </div>
+</div>
+
+<div id="errorBox" class="error-box"></div>
+
+<div class="main">
+  <div class="pane">
+    <div class="pane-header">
+      <span class="pane-title">// Input</span>
+      <span class="pane-status" id="inputStatus">ready</span>
+    </div>
+    <textarea id="inputArea" placeholder='Paste your JSON here…&#10;&#10;{"name":"Dipesh","skills":["HTML","CSS","JS"],"active":true}' oninput="liveFormat()"></textarea>
+  </div>
+  <div class="pane">
+    <div class="pane-header">
+      <span class="pane-title">// Output</span>
+      <span class="pane-status ok" id="outputStatus">waiting</span>
+    </div>
+    <div class="output-area" id="outputArea"></div>
+  </div>
+</div>
+
+<div class="stats-bar">
+  <div class="stat">Keys: <span id="statKeys">—</span></div>
+  <div class="stat">Depth: <span id="statDepth">—</span></div>
+  <div class="stat">Size: <span id="statSize">—</span></div>
+  <div class="stat">Lines: <span id="statLines">—</span></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+function getIndent(){
+  const v=document.getElementById('indentSelect').value;
+  return v==='\t'?'\t':parseInt(v);
+}
+
+function syntaxHighlight(json){
+  return json.replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g,function(match){
+    let cls='number';
+    if(/^"/.test(match)){
+      if(/:$/.test(match)){cls='key';match=match.replace(/:$/,'');return`<span class="${cls}">${escHtml(match)}</span>:`;}
+      else cls='string';
+    } else if(/true|false/.test(match)) cls='boolean';
+    else if(/null/.test(match)) cls='null';
+    return`<span class="${cls}">${escHtml(match)}</span>`;
+  }).replace(/([{}\[\]])/g,'<span class="bracket">$1</span>');
+}
+
+function escHtml(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+
+function countKeys(obj,depth=0){
+  if(typeof obj!=='object'||obj===null)return{keys:0,depth};
+  let keys=0,maxD=depth;
+  for(const k in obj){
+    keys++;
+    if(typeof obj[k]==='object'&&obj[k]!==null){
+      const r=countKeys(obj[k],depth+1);
+      keys+=r.keys;maxD=Math.max(maxD,r.depth);
+    }
+  }
+  return{keys,depth:maxD};
+}
+
+function format(){
+  const raw=document.getElementById('inputArea').value.trim();
+  const err=document.getElementById('errorBox');
+  if(!raw){clearOutput();return;}
+  try{
+    const parsed=JSON.parse(raw);
+    const formatted=JSON.stringify(parsed,null,getIndent());
+    document.getElementById('outputArea').innerHTML=syntaxHighlight(formatted);
+    document.getElementById('outputStatus').textContent='✓ valid';
+    document.getElementById('outputStatus').className='pane-status ok';
+    document.getElementById('inputStatus').textContent='✓ parsed';
+    document.getElementById('inputStatus').className='pane-status ok';
+    err.classList.remove('show');
+    const{keys,depth}=countKeys(parsed);
+    document.getElementById('statKeys').textContent=keys;
+    document.getElementById('statDepth').textContent=depth;
+    document.getElementById('statSize').textContent=formatted.length+' chars';
+    document.getElementById('statLines').textContent=formatted.split('\n').length;
+  }catch(e){
+    document.getElementById('outputArea').innerHTML='';
+    document.getElementById('outputStatus').textContent='✗ invalid';
+    document.getElementById('outputStatus').className='pane-status err';
+    document.getElementById('inputStatus').textContent='✗ error';
+    document.getElementById('inputStatus').className='pane-status err';
+    err.textContent='⚠ '+e.message;
+    err.classList.add('show');
+  }
+}
+
+function minify(){
+  const raw=document.getElementById('inputArea').value.trim();
+  if(!raw)return;
+  try{
+    const parsed=JSON.parse(raw);
+    const mini=JSON.stringify(parsed);
+    document.getElementById('outputArea').innerHTML=escHtml(mini);
+    document.getElementById('outputStatus').textContent='✓ minified';
+    document.getElementById('outputStatus').className='pane-status ok';
+    document.getElementById('errorBox').classList.remove('show');
+    document.getElementById('statLines').textContent=1;
+    document.getElementById('statSize').textContent=mini.length+' chars';
+  }catch(e){showToast('Invalid JSON!');}
+}
+
+function liveFormat(){format();}
+
+function clearOutput(){
+  document.getElementById('outputArea').innerHTML='';
+  document.getElementById('outputStatus').textContent='waiting';
+  document.getElementById('outputStatus').className='pane-status';
+  document.getElementById('inputStatus').textContent='ready';
+  document.getElementById('inputStatus').className='pane-status';
+  ['statKeys','statDepth','statSize','statLines'].forEach(id=>document.getElementById(id).textContent='—');
+}
+
+function clearAll(){
+  document.getElementById('inputArea').value='';
+  document.getElementById('errorBox').classList.remove('show');
+  clearOutput();
+}
+
+function copyOutput(){
+  const el=document.getElementById('outputArea');
+  const text=el.innerText;
+  if(!text.trim()){showToast('Nothing to copy!');return;}
+  navigator.clipboard.writeText(text).then(()=>showToast('Copied ✓'));
+}
+
+async function pasteInput(){
+  try{
+    const t=await navigator.clipboard.readText();
+    document.getElementById('inputArea').value=t;
+    format();
+    showToast('Pasted & formatted!');
+  }catch{showToast('Clipboard denied — paste manually');}
+}
+
+let toastT;
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.classList.add('show');
+  clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2000);
+}
+</script>
+</body>
+</html>
